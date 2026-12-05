@@ -1,0 +1,62 @@
+name: callaudit
+
+x-app: &app
+  build: .
+  image: callaudit:local
+  environment:
+    CALLAUDIT_DATABASE_URL: postgresql://audit@db:5432/callaudit
+
+services:
+  db:
+    image: postgres:18-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
+    environment:
+      POSTGRES_USER: audit
+      POSTGRES_DB: callaudit
+      POSTGRES_HOST_AUTH_METHOD: trust
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "audit", "-d", "callaudit"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - callaudit_data:/var/lib/postgresql
+
+  migrate:
+    <<: *app
+    command: ["python", "-m", "callaudit", "migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/healthz', timeout=2).close()"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "callaudit.worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: on-failure
+
+  demo:
+    <<: *app
+    command: ["python", "-m", "callaudit", "demo", "--url", "http://api:8000"]
+    depends_on:
+      api:
+        condition: service_healthy
+      worker:
+        condition: service_started
+
+volumes:
+  callaudit_data:

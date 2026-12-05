@@ -1,0 +1,14 @@
+.git
+.venv
+.local
+.env
+**/__pycache__
+**/*.pyc
+**/node_modules
+**/dist
+**/test-results
+**/playwright-report
+.hypothesis
+.pytest_cache
+.ruff_cache
+.mypy_cache
