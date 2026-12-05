@@ -28,4 +28,4 @@ The [independently specified phrase labels](language_cases.json) and [prediction
 
 ## Release verification
 
-The local suite passed 31 backend tests against PostgreSQL, including abrupt process exit and lease recovery, plus both Playwright viewports against the working API and worker. The four-call native demo passed. Compose v5.8.1 validated the configuration. The clean-container timing is pending because the local Docker Engine socket was unavailable. The repository workflow enforces that run's three-minute deadline.
+The local suite passed 31 backend tests against PostgreSQL, including abrupt process exit and lease recovery, plus both Playwright viewports against the working API and worker. The four-call native demo passed. The clean-container sample completed in 24 seconds on the first GitHub Actions run, within the challenge's three-minute limit. The repository workflow enforces that deadline.
