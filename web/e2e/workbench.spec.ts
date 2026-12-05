@@ -1,0 +1,41 @@
+import { expect, test } from '@playwright/test'
+
+test('audits the sample feed, follows evidence, and compares a stricter policy', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Review workbench' })).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Skip to workbench' })).toBeFocused()
+  await page.getByRole('button', { name: 'Run sample feed' }).click()
+
+  const filter = page.getByRole('combobox', { name: 'Filter audits' })
+  await filter.selectOption('VIOLATION')
+  const premature = page.getByRole('button', { name: /Change before verification/ })
+  await expect(premature).toBeVisible()
+  await premature.click()
+  await expect(page.getByRole('heading', { name: 'Verification required' })).toBeVisible()
+  const evidence = page.getByRole('button', { name: 'View evidence' })
+  await evidence.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#event-e3')).toBeFocused()
+  await expect(page.locator('#event-e3')).toContainText('change repayment date')
+
+  await filter.selectOption('REVIEW_REQUIRED')
+  const incomplete = page.getByRole('button', { name: /Incomplete tool evidence/ })
+  await expect(incomplete).toBeVisible()
+  await incomplete.click()
+  await expect(page.getByText('Partial evidence')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tool result missing' })).toBeVisible()
+
+  await filter.selectOption('PASS')
+  const handoff = page.getByRole('button', { name: /Human handoff.*Pass/ })
+  await expect(handoff).toBeVisible()
+  await handoff.click()
+  await page.getByRole('button', { name: 'Replay with V2' }).click()
+  await expect(page.getByText('Original', { exact: true }).locator('..')).toContainText('Pass')
+  await expect(page.getByText('Replay', { exact: true }).locator('..')).toContainText('Violation')
+  await expect(page.getByRole('button', { name: 'Handoff delayed' })).toBeVisible()
+  await page.getByRole('button', { name: 'Show original only' }).click()
+  await expect(page.getByRole('button', { name: 'Handoff delayed' })).toBeHidden()
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
