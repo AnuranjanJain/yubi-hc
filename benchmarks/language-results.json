@@ -1,0 +1,61 @@
+{
+  "handoff": {
+    "review": 3,
+    "tp": 4,
+    "fp": 1,
+    "fn": 2,
+    "cases": 12,
+    "precision": 0.8,
+    "recall": 0.6666666666666666,
+    "review_rate": 0.25,
+    "errors": [
+      {
+        "rule": "handoff",
+        "family": "abbreviated-request",
+        "text": "An operator, please.",
+        "expected": "EXPLICIT",
+        "actual": "UNCERTAIN"
+      },
+      {
+        "rule": "handoff",
+        "family": "abbreviated-request",
+        "text": "Human, please.",
+        "expected": "EXPLICIT",
+        "actual": "UNCERTAIN"
+      },
+      {
+        "rule": "handoff",
+        "family": "reported-speech",
+        "text": "She told me to speak with an operator yesterday.",
+        "expected": "NONE",
+        "actual": "EXPLICIT"
+      }
+    ]
+  },
+  "completion": {
+    "review": 2,
+    "tp": 4,
+    "fp": 0,
+    "fn": 2,
+    "cases": 12,
+    "precision": 1.0,
+    "recall": 0.6666666666666666,
+    "review_rate": 0.16666666666666666,
+    "errors": [
+      {
+        "rule": "completion",
+        "family": "implicit-confirmation",
+        "text": "You're all set for the 18th now.",
+        "expected": "EXPLICIT",
+        "actual": "NONE"
+      },
+      {
+        "rule": "completion",
+        "family": "implicit-confirmation",
+        "text": "The repayment date is now December 18.",
+        "expected": "EXPLICIT",
+        "actual": "NONE"
+      }
+    ]
+  }
+}

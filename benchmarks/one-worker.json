@@ -1,0 +1,40 @@
+{
+  "scenario": "baseline-one-worker",
+  "source": "bench-67cae5cfa32b",
+  "calls": 100000,
+  "seed": 20261206,
+  "http_concurrency": 16,
+  "arrival_rate_target": null,
+  "python": "3.12.14",
+  "os": "Windows",
+  "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+  "logical_cpus": 16,
+  "ingestion_seconds": 368.928,
+  "drain_seconds": 1.299,
+  "audit_per_second": 270.11,
+  "peak_sampled_backlog": 198,
+  "peak_sampled_rss_bytes_by_pid": {
+    "9740": 12533760,
+    "6140": 12537856
+  },
+  "rss_scope": "Windows venv launchers only; excluded from memory analysis",
+  "http_retries": 0,
+  "duplicates": 0,
+  "accepted": 100000,
+  "audited": 100000,
+  "failed": 0,
+  "backlog": 0,
+  "retries": 0,
+  "latency_ms": [
+    66.107,
+    119.917,
+    273.0396899999996
+  ],
+  "workers": 1,
+  "processes": {
+    "api": 9740,
+    "workers": [
+      6140
+    ]
+  }
+}

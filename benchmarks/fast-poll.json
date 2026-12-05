@@ -1,0 +1,43 @@
+{
+  "scenario": "nominal-fast-poll",
+  "source": "bench-c58278bcf408",
+  "calls": 500,
+  "seed": 20261206,
+  "http_concurrency": 16,
+  "arrival_rate_target": 25,
+  "python": "3.12.14",
+  "os": "Windows",
+  "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+  "logical_cpus": 16,
+  "ingestion_seconds": 19.965,
+  "drain_seconds": 0.051,
+  "audit_per_second": 24.98,
+  "peak_sampled_backlog": 2,
+  "peak_sampled_rss_bytes_by_pid": {
+    "25828": 77078528,
+    "2988": 60231680,
+    "23668": 60411904
+  },
+  "rss_scope": "process tree working set sampled once per second",
+  "http_retries": 0,
+  "duplicates": 0,
+  "accepted": 500,
+  "audited": 500,
+  "failed": 0,
+  "backlog": 0,
+  "retries": 0,
+  "latency_ms": [
+    15.517,
+    26.001749999999998,
+    27.539379999999994
+  ],
+  "workers": 2,
+  "idle_poll_seconds": 0.025,
+  "processes": {
+    "api": 25828,
+    "workers": [
+      2988,
+      23668
+    ]
+  }
+}
