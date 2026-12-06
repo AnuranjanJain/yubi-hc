@@ -3,36 +3,56 @@
 - **Candidate name** · Anuranjan Jain
 - **Institution and roll number** · Vellore Institute of Technology (VIT), 23BAI10334
 - **GitHub repository** · [AnuranjanJain/yubi-hc](https://github.com/AnuranjanJain/yubi-hc)
-- **Target commit** · Exact SHA supplied in the coordinator submission.
+- **Target commit** · [`b8aa109fb95a3379ae6fa6a3115765bf071694dd`](https://github.com/AnuranjanJain/yubi-hc/commit/b8aa109fb95a3379ae6fa6a3115765bf071694dd)
+- **Demo** · [49-second YouTube walkthrough](https://youtu.be/PmduWeq4_5Y)
 
-## 1. Problem definition
+## 1. Problem Definition
 
-At 100,000 lending-support calls per day, reviewers need repeatable policy audits and evidence they can inspect. CallAudit monitors ended-call traces for unsafe repayment-date changes, ignored escalations, and unsupported completion claims.
+At 100,000 lending-support calls per day, reviewers need repeatable policy audits that lead to inspectable evidence. CallAudit evaluates ended-call transcripts and tool events for premature repayment-date changes, ignored escalations, and unsupported completion claims. The demo uses synthetic traces from a trusted feed.
 
-## 2. Solution and use case
+## 2. Solution Approach and Use Case
 
-Submit a call revision and receive an audit ID. Open the verdict, jump to the relevant evidence, and replay the same call under a stricter policy. A change requested before verification is a violation on a complete trace. Missing evidence routes the call to review. Versioned replay preserves the original outcome.
+1. Submit a call snapshot and get a durable audit ID.
+2. Open the verdict and jump to the event that triggered the finding. A change requested before successful identity verification produces a violation on a complete trace. A missing result that prevents a decision is flagged for human review.
+3. Replay the same revision under V2 to see the stricter handoff rule independently of the V1 result.
 
-## 3. User interface
+Deterministic rules make verdicts reproducible. Ambiguous language requires review where the detector surfaces uncertainty.
 
-The responsive review workbench offers a verdict-filtered inbox, an ordered transcript and tool timeline, and a side-by-side replay. Findings link to focusable events. Motion follows the user's reduced-motion setting.
+## 3. User Interface Design
 
-## 4. Architecture and technical approach
+The workbench combines a verdict-filtered inbox, an ordered transcript and tool timeline, and a policy comparison. [See the exact request at 0:14](https://youtu.be/PmduWeq4_5Y?t=14) and [compare V1 and V2 at 0:33](https://youtu.be/PmduWeq4_5Y?t=33). Evidence links are keyboard-focusable, and the interface respects reduced-motion preferences.
 
-FastAPI validates capped snapshots. PostgreSQL accepts the revision and initial job atomically. Separate Python workers claim due jobs and evaluate deterministic rules over source sequence order. The evaluator uses maps keyed by tool correlation and account. For `n` events and `b` payload bytes, the full pass costs `O(b + n log n)` including sorting and uses `O(b + n)` space. React renders persisted evidence through the same API.
+## 4. System Architecture and Technical Approach
 
-## 5. Invariants and edge cases
+FastAPI validates snapshots up to 256 KiB and 512 events. PostgreSQL stores each immutable revision and enqueues its initial audit in one transaction. Workers use short, reclaimable leases and evaluate outside the claim transaction. Maps keyed by tool correlation and account support a single ordered policy pass. For `n` events and `b` bytes the evaluator costs `O(b + n log n)` including normalization and sorting, with `O(b + n)` space per call. React presents stored findings through the same API.
 
-Verification must precede the sensitive request for the same account. An earlier matching tool result must support a completion claim. Duplicate revisions produce one initial job. A reclaimed lease fences the stale worker. Verdict and findings either commit together or roll back together. Tests cover shuffled events, incomplete traces, negations, concurrent ingestion, expired claims, and failed result writes.
+## 5. Invariants, Concurrency, and Edge Conditions
 
-## 6. Empirical benchmarks
+| Invariant | Verification |
+|---|---|
+| Verification precedes the sensitive request for the same account | Late and wrong-account verification both fail |
+| Equivalent delivery creates one job | Concurrent duplicates converge on one audit ID |
+| A stale worker cannot overwrite a replacement | An expired lease token is rejected after a reclaim |
+| Verdict and findings commit together | An injected finding-write failure rolls back the result |
 
-On Windows with PostgreSQL 18.6 and 16 HTTP lanes, one worker audited 100,000 seeded snapshots at 270.1 calls/sec with 119.9 ms p95. Two workers audited the same workload at 310.5 calls/sec with 115.6 ms p95. The 250 calls/sec target burst audited all 5,000 calls at 249.4 calls/sec and 115.9 ms p95. No accepted audits failed or duplicated. On 24 labeled phrases, handoff/completion precision was 80.0%/100.0% and recall was 66.7% each. The [benchmark report](benchmarks/RESULTS.md) records assumptions, denominators, and limitations.
+The [verification matrix](DESIGN.md#verification-matrix) links the adversarial tests. The [verified CI run](https://github.com/AnuranjanJain/yubi-hc/actions/runs/47579329944) passed 31 backend tests and two browser cases. The clean Docker demo took 25 seconds.
 
-## 7. Trade-offs and scalability
+## 6. Empirical Benchmarks and Performance Metrics
 
-A PostgreSQL queue keeps scheduling and ingestion in the same durability boundary. At nominal load, shortening the idle poll from 120 ms to 25 ms reduced p95 from 113.7 ms to 26.0 ms. The 10× burst grew the sampled backlog from 3 to 34 and drained. Profile claim and commit latency at higher sustained loads before tuning batching or adding a broker. Transcript heuristics surface some ambiguity for human review and miss implicit phrasing.
+Windows, Python 3.12.14, PostgreSQL 18.6, 16 logical CPUs, and 16 HTTP lanes. The fixed-seed workload uses synthetic traces with 4–7 events. Latency runs from audit creation to committed verdict.
 
-## 8. AI assistance audit
+| Workload | Audits/sec | p95 |
+|---|---:|---:|
+| 100,000 calls, one worker | 270.1 | 119.9 ms |
+| 100,000 calls, two workers | 310.5 | 115.6 ms |
+| 5,000 calls, 250 calls/sec target burst | 249.4 | 115.9 ms |
 
-OpenAI GPT-6 assisted with architecture, code, fixtures, and documentation. An early generated policy implementation flagged a missing tool result for review but still treated the trace as complete when deciding whether absence proved a violation. The implementation now downgrades that integrity assumption when the correlated result is absent. The missing-verification-result regression asserts review for this sequence.
+Two workers improved throughput by 15.0%. Every run reconciled accepted and audited counts with zero failed or duplicate audits. On 24 labeled phrases, handoff and completion precision were 80.0% and 100.0%, with 66.7% recall for each. [Raw results and reproduction details](benchmarks/RESULTS.md)
+
+## 7. Trade-Off Analysis and Scalability Limits
+
+One PostgreSQL durability boundary simplifies recovery and adds claim polling. Cutting the idle poll interval from 120 ms to 25 ms reduced nominal p95 from 113.7 ms to 26.0 ms while raising idle polling frequency. The 10× burst grew sampled backlog from 3 to 34 and drained without sustained saturation. At higher load, measure queue age and claim and commit time before moving to batched claims or a separate queue. The phrase evaluation has a small denominator and shows missed indirect phrasing.
+
+## 8. AI Assistance Audit Log
+
+OpenAI GPT-6 assisted with architecture, code, fixtures, and documentation. Gnani Vasudha narrated the demo. An early generated policy implementation flagged a missing tool result while still trusting the trace's declared completeness. That could turn an absence into a confident violation. The fix downgrades trace confidence when the correlated result is absent. The [regression test](tests/test_policy.py#L87) asserts review for this sequence.

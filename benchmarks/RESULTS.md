@@ -1,5 +1,7 @@
 # CallAudit benchmark results
 
+[Benchmark highlights in the demo at 0:44](https://youtu.be/PmduWeq4_5Y?t=44)
+
 ## Method
 
 Each row is one local Windows run on a 16-logical-CPU AMD host with Python 3.12.14 and PostgreSQL 18.6. The driver submitted 4–7-event synthetic call snapshots over loopback HTTP using 16 bounded request lanes, a fresh PostgreSQL schema, and seed `20261206`. The two full runs use the same fixture mix. The four fixture families cover a supported change, a premature change, an incomplete trace, and a valid V1 handoff. The API and worker processes are real. Latency starts when PostgreSQL creates the audit job and ends when the worker commits its verdict. No network or model inference upstream of the trace feed is included.
@@ -28,4 +30,4 @@ The [independently specified phrase labels](language_cases.json) and [prediction
 
 ## Release verification
 
-The local suite passed 31 backend tests against PostgreSQL, including abrupt process exit and lease recovery, plus both Playwright viewports against the working API and worker. The four-call native demo passed. The clean-container sample completed in 24 seconds on the first GitHub Actions run, within the challenge's three-minute limit. The repository workflow enforces that deadline.
+The local suite passed 31 backend tests against PostgreSQL, including abrupt process exit and lease recovery, plus both Playwright viewports against the working API and worker. The four-call native demo passed. The final GitHub Actions run passed and completed the clean-container sample in 25 seconds, within the challenge's three-minute limit. [Verified GitHub Actions run](https://github.com/AnuranjanJain/yubi-hc/actions/runs/47579329944)

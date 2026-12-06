@@ -4,6 +4,8 @@
 
 CallAudit monitors ended lending-support calls from a trusted transcript and tool-event feed. It reports absolute checks over observed events and routes uncertain language or incomplete evidence to review. The evaluator acts on traces after the fact. It never changes a repayment plan or blocks a live tool call.
 
+[Watch the evidence walkthrough on YouTube](https://youtu.be/PmduWeq4_5Y) · [Run the demo](README.md#run-the-demo) · [Benchmark results](benchmarks/RESULTS.md)
+
 ## Architecture and policy
 
 ```mermaid
@@ -36,6 +38,30 @@ A completed audit is `VIOLATION` if any finding proves a violation, `REVIEW_REQU
 - `GET /api/v1/audits` provides stable keyset pagination over creation time and ID, with a verdict filter. `GET /api/v1/audits/{id}` reads the state and findings in one SQL statement. Findings reference event IDs in the same immutable revision.
 - `POST /api/v1/audits/{id}/replays` creates at most one job per revision and policy version. The original audit and evidence remain independently retrievable.
 - The worker claims available or expired work with `FOR UPDATE SKIP LOCKED`. It releases the claim transaction, evaluates the snapshot, then commits the result and findings only if the current claim token still owns an unexpired lease. Recovery is at-least-once evaluation with one committed result per revision and policy version. Retryable database errors back off. Exhausted leases become terminal failures without a verdict.
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: Revision and audit committed
+    PENDING --> RUNNING: Worker claims a lease
+    RUNNING --> RUNNING: Replacement reclaims expired lease
+    RUNNING --> RETRY_WAIT: Retryable error with attempts remaining
+    RETRY_WAIT --> RUNNING: Backoff elapses and worker claims
+    RUNNING --> SUCCEEDED: Current token commits verdict and findings
+    RUNNING --> FAILED: Terminal failure or attempts exhausted
+```
+
+`SUCCEEDED` means the job completed and may carry a policy violation. `FAILED` means the job could not complete and carries an error code without a verdict.
+
+## Verification matrix
+
+| Invariant | Adversarial case | Evidence |
+|---|---|---|
+| Verification precedes sensitive action for the same account | Verification arrives after the request or succeeds for a different account. Neither authorizes the request. | [Policy tests](tests/test_policy.py#L28) · [Demo at 0:14](https://youtu.be/PmduWeq4_5Y?t=14) |
+| Missing evidence remains distinct from a proven violation | The source marks a trace complete but the correlated verification result is absent. The evaluator returns `REVIEW_REQUIRED` when that absence prevents a decision. | [Missing verification result regression](tests/test_policy.py#L87) · [Demo at 0:24](https://youtu.be/PmduWeq4_5Y?t=24) |
+| An earlier result cannot support a newer failed change | A previously successful request and a newer failed request refer to the same account. The claim is unsupported. | [Completion claim regression](tests/test_policy.py#L55) |
+| Delivery is idempotent | Concurrent submissions of an equivalent revision produce one job. A conflicting revision returns a conflict and preserves the original. | [PostgreSQL ingestion tests](tests/test_postgres.py#L42) |
+| Result writes are fenced and atomic | A worker's process exits after claiming, a stale token attempts to commit, or a finding write fails mid-transaction. The replacement can finish and partial writes roll back. | [PostgreSQL recovery tests](tests/test_postgres.py#L65) |
+| Policy versions remain independently auditable | The same handoff passes V1 and violates V2. Both verdicts remain visible. | [API replay test](tests/test_postgres.py#L146) · [Browser workflow](web/e2e/workbench.spec.ts#L3) · [Demo at 0:33](https://youtu.be/PmduWeq4_5Y?t=33) |
 
 ## Complexity and operations
 
